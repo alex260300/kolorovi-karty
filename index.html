@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Кольорові карти</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+:root{--felt:#12372f;--felt2:#0b2420;--cream:#f7f1e3;--ink:#1d1d22;--gold:#f0c24b;box-sizing:border-box}
+*{box-sizing:inherit;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{font-family:"Trebuchet MS",Verdana,sans-serif;color:var(--cream);background:radial-gradient(circle at 50% 40%,var(--felt),var(--felt2));padding:env(safe-area-inset-top,0) 12px env(safe-area-inset-bottom,0);display:flex;flex-direction:column;overflow:hidden}
+h1{font-size:30px;text-align:center;margin:8vh 0 6px;letter-spacing:.5px}
+p.sub{text-align:center;opacity:.75;margin-bottom:26px}
+.box{max-width:360px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+input{font:inherit;font-size:18px;padding:13px 14px;border-radius:12px;border:2px solid #ffffff30;background:#00000030;color:var(--cream);text-align:center;width:100%}
+input::placeholder{color:#f7f1e380}
+button{font:inherit;font-weight:700;font-size:17px;padding:14px;border-radius:12px;border:0;background:var(--gold);color:var(--ink);cursor:pointer}
+button.alt{background:transparent;color:var(--cream);border:2px solid #ffffff40}
+button:disabled{opacity:.4}
+.code{font-size:46px;font-weight:800;letter-spacing:8px;text-align:center;color:var(--gold)}
+.plist{display:flex;flex-direction:column;gap:6px;text-align:center}
+.plist div{padding:10px;border-radius:10px;background:#00000028}
+#game{flex:1;display:none;flex-direction:column;min-height:0}
+.opps{display:flex;gap:8px;justify-content:center;padding:10px 0}
+.opp{flex:1;max-width:120px;text-align:center;padding:8px 4px;border-radius:12px;background:#00000030;border:2px solid transparent;font-size:13px}
+.opp b{display:block;font-size:22px}
+.opp.t{border-color:var(--gold);background:#f0c24b22}
+.mid{flex:1;display:flex;align-items:center;justify-content:center;gap:22px}
+.card{width:64px;height:94px;border-radius:10px;background:var(--cream);border:3px solid var(--cream);flex:none;position:relative;transition:transform .15s}
+.card::before{content:"";position:absolute;inset:0;border-radius:6px;background:var(--c)}
+.card.w::before{background:conic-gradient(#d9423a 0 25%,#eeaa22 0 50%,#2e9a58 0 75%,#2d6cc9 0)}
+.card b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:28px;color:#fff;text-shadow:0 2px 0 #0004}
+.big{width:84px;height:122px}.big b{font-size:38px}
+.back::before{background:repeating-linear-gradient(45deg,#2b2b33 0 6px,#3a3a45 6px 12px)}
+.ring{box-shadow:0 0 0 5px var(--ring,#fff),0 0 24px var(--ring,#fff)}
+.draw.go{box-shadow:0 0 0 3px var(--gold)}
+.status{text-align:center;min-height:44px;font-size:16px}
+.status small{display:block;opacity:.7;font-size:13px;margin-top:2px}
+.hand{display:flex;gap:6px;overflow-x:auto;padding:16px 4px 14px;margin:0 -12px;padding-left:12px;padding-right:12px}
+.hand .card.ok{transform:translateY(-12px);cursor:pointer}
+.hand .card.no{opacity:.45}
+#pass,#uno{margin:0 auto 8px;display:none}
+#uno.c{background:#d9423a;color:#fff}
+.ov{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;flex-direction:column;gap:16px;z-index:5;padding:20px;text-align:center}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cols i{display:block;width:90px;height:90px;border-radius:16px}
+#toast{position:fixed;top:calc(env(safe-area-inset-top,0) + 10px);left:50%;transform:translateX(-50%);background:var(--cream);color:var(--ink);padding:9px 16px;border-radius:20px;display:none;z-index:9;font-size:14px}
+</style>
+</head>
+<body>
+<div id="toast"></div>
+
+<div id="home" class="box">
+  <h1>Кольорові карти</h1>
+  <p class="sub">Картова гра для 2–4 гравців, кожен на своєму телефоні</p>
+  <input id="name" maxlength="12" placeholder="Ваше імʼя">
+  <button id="mk">Створити кімнату</button>
+  <input id="jc" maxlength="4" placeholder="Код кімнати" style="text-transform:uppercase;margin-top:14px">
+  <button class="alt" id="jn">Приєднатися</button>
+</div>
+
+<div id="lobby" class="box" style="display:none">
+  <h1 style="margin-top:6vh">Кімната</h1>
+  <p class="sub">Скажіть цей код друзям</p>
+  <div class="code" id="lc"></div>
+  <div class="plist" id="lp"></div>
+  <button id="go">Почати гру</button>
+</div>
+
+<div id="game">
+  <div class="opps" id="opps"></div>
+  <div class="mid">
+    <div class="card back draw" id="dk"></div>
+    <div class="card big" id="top"><b></b></div>
+  </div>
+  <div class="status" id="st"></div>
+  <button id="uno"></button>
+  <button id="pass">Пропустити хід</button>
+  <div class="hand" id="hand"></div>
+</div>
+
+<div class="ov" id="pick"><h2>Оберіть колір</h2>
+  <div class="cols" id="cols"></div></div>
+<div class="ov" id="win"><h1 id="wt" style="margin:0"></h1><button id="again" style="display:none">Нова гра</button></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const COL={R:"#d9423a",Y:"#eeaa22",G:"#2e9a58",B:"#2d6cc9",W:"#2b2b33"};
+const LBL={S:"⊘",R:"⇄",D:"+2",W:"★",F:"+4"};
+const tg=window.Telegram&&Telegram.WebApp; if(tg){tg.ready();tg.expand();}
+let peer,hostConn,isHost=false,H=null,V=null,pending=null;
+
+function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",2500)}
+function show(id){["home","lobby"].forEach(x=>$("#"+x).style.display=x===id?"flex":"none");$("#game").style.display=id==="game"?"flex":"none"}
+const myName=()=>($("#name").value.trim()||"Гравець").slice(0,12);
+
+/* ---------- Host ---------- */
+function mkDeck(){const d=[];for(const c of "RYGB"){d.push({c,v:"0"});for(let n=1;n<=9;n++)d.push({c,v:""+n},{c,v:""+n});for(const v of "SRD")d.push({c,v},{c,v})}
+  for(let i=0;i<4;i++)d.push({c:"W",v:"W"},{c:"W",v:"F"});return d}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function drawN(n){const out=[];while(n--){if(!H.deck.length){const t=H.disc.pop();H.deck=shuffle(H.disc);H.disc=[t]}if(H.deck.length)out.push(H.deck.pop())}return out}
+const nxt=(f,s)=>{const n=H.players.length;return((f+H.dir*s)%n+n)%n};
+const topC=()=>H.disc[H.disc.length-1];
+const okC=c=>H.pend>0?c.v===topC().v:(c.c==="W"||c.c===H.color||c.v===topC().v);
+
+function startHost(){
+  isHost=true;
+  const code=Array.from({length:4},()=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random()*32)]).join("");
+  peer=new Peer("kk-"+code);
+  peer.on("error",e=>{if(e.type==="unavailable-id")startHost();else toast("Помилка зʼєднання")});
+  peer.on("open",()=>{
+    H={code,players:[{name:myName(),conn:null,hand:[]}],started:false};
+    $("#lc").textContent=code;show("lobby");lobbyUpdate()});
+  peer.on("connection",c=>{
+    c.on("data",d=>{
+      if(d.t==="join"){
+        if(H.started||H.players.length>=4){c.send({t:"full"});return}
+        H.players.push({name:String(d.name).slice(0,12),conn:c,hand:[]});lobbyUpdate()}
+      else{const i=H.players.findIndex(p=>p.conn===c);act(i,d)}});
+  });
+}
+function lobbyUpdate(){
+  $("#lp").innerHTML=H.players.map(p=>`<div>${esc(p.name)}</div>`).join("");
+  $("#go").style.display=isHost?"block":"none";$("#go").disabled=H.players.length<2;
+  H.players.forEach(p=>p.conn&&p.conn.send({t:"lobby",names:H.players.map(x=>x.name),code:H.code}));
+}
+const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+
+function newGame(){
+  H.started=true;H.deck=shuffle(mkDeck());H.disc=[];H.dir=1;H.turn=0;H.drawn=false;H.pend=0;H.vuln=null;H.winner=null;H.log="Гра почалась";
+  H.players.forEach(p=>p.hand=drawN(7));
+  let c;do{c=H.deck.pop();if(!/\d/.test(c.v))H.deck.unshift(c)}while(!/\d/.test(c.v));
+  H.disc.push(c);H.color=c.c;broadcast();
+}
+function act(pi,m){
+  if(pi<0||H.winner!==null)return;
+  if(m.t==="uno"){const q=H.players[pi];if(q.hand.length<=2&&!q.said){q.said=true;if(H.vuln===pi)H.vuln=null;H.log=`${q.name}: УНО!`;broadcast()}return}
+  if(m.t==="catch"){if(H.vuln!=null&&H.vuln!==pi){const v=H.players[H.vuln];v.hand.push(...drawN(2));v.said=false;H.log=`${H.players[pi].name} спіймав(ла) ${v.name}: +2 карти`;H.vuln=null;broadcast()}return}
+  if(pi!==H.turn)return;
+  H.vuln=null;
+  const p=H.players[pi],n=H.players.length;
+  if(m.t==="play"){
+    const card=p.hand[m.i];if(!card)return;
+    if(H.drawn&&m.i!==p.hand.length-1)return;
+    if(!okC(card))return;
+    if(card.c==="W"&&!"RYGB".includes(m.col))return;
+    p.hand.splice(m.i,1);H.disc.push(card);
+    H.color=card.c==="W"?m.col:card.c;H.drawn=false;
+    H.log=`${p.name} → ${LBL[card.v]||card.v}`;
+    if(!p.hand.length){H.winner=pi;broadcast();return}
+    if(p.hand.length===1){if(p.said)H.log+=" · УНО!";else H.vuln=pi}
+    let step=1;
+    if(card.v==="R"){if(n===2)step=2;else H.dir*=-1}
+    if(card.v==="S")step=2;
+    if(card.v==="D"||card.v==="F"){H.pend+=card.v==="D"?2:4;H.log+=" · штраф "+H.pend}
+    H.turn=nxt(pi,step);
+  }else if(m.t==="draw"){
+    if(H.drawn)return;
+    if(H.pend>0){p.hand.push(...drawN(H.pend));H.log=`${p.name} бере ${H.pend}`;H.pend=0;H.turn=nxt(pi,1);broadcast();return}
+    const c=drawN(1)[0];if(!c)return;p.hand.push(c);
+    if(okC(c))H.drawn=true;else{H.log=`${p.name} бере карту`;H.turn=nxt(pi,1)}
+  }else if(m.t==="pass"){
+    if(!H.drawn)return;H.drawn=false;H.log=`${p.name} пропускає`;H.turn=nxt(pi,1);
+  }
+  broadcast();
+}
+function view(i){return{t:"view",you:i,hand:H.players[i].hand,pl:H.players.map(p=>({n:p.name,k:p.hand.length})),
+  top:topC(),color:H.color,turn:H.turn,dir:H.dir,drawn:H.drawn,pend:H.pend,vuln:H.vuln==null?null:H.vuln,said:!!H.players[i].said,log:H.log,win:H.winner}}
+function broadcast(){H.players.forEach(q=>{if(q.hand.length>2)q.said=false});H.players.forEach((p,i)=>{const v=view(i);p.conn?p.conn.send(v):render(v)})}
+
+/* ---------- Client ---------- */
+function join(){
+  const code=$("#jc").value.trim().toUpperCase();if(code.length!==4)return toast("Введіть код із 4 символів");
+  peer=new Peer();
+  peer.on("error",()=>toast("Кімнату не знайдено"));
+  peer.on("open",()=>{
+    hostConn=peer.connect("kk-"+code);
+    hostConn.on("open",()=>hostConn.send({t:"join",name:myName()}));
+    hostConn.on("data",d=>{
+      if(d.t==="lobby"){$("#lc").textContent=d.code;$("#lp").innerHTML=d.names.map(n=>`<div>${esc(n)}</div>`).join("");$("#go").style.display="none";show("lobby")}
+      else if(d.t==="full"){toast("Кімната повна або гра вже триває")}
+      else if(d.t==="view")render(d)});
+    hostConn.on("close",()=>toast("Зʼєднання з господарем втрачено"));
+  });
+}
+const send=m=>isHost?act(0,m):hostConn&&hostConn.send(m);
+
+/* ---------- UI ---------- */
+function cardEl(c,cls=""){return `<div class="card ${c.c==="W"?"w":""} ${cls}" style="--c:${COL[c.c]}"><b>${LBL[c.v]||c.v}</b></div>`}
+function render(v){
+  V=v;show("game");
+  const mine=v.turn===v.you;
+  $("#opps").innerHTML=v.pl.map((p,i)=>i===v.you?"":`<div class="opp ${i===v.turn?"t":""}">${esc(p.n)}<b>${p.k}</b></div>`).join("");
+  const t=$("#top");t.className="card big ring"+(v.top.c==="W"?" w":"");t.style.setProperty("--c",COL[v.top.c]);t.style.setProperty("--ring",COL[v.color]);
+  t.querySelector("b").textContent=LBL[v.top.v]||v.top.v;
+  $("#dk").classList.toggle("go",mine&&!v.drawn);
+  $("#st").innerHTML=(mine?(v.pend>0?"Перекиньте "+(v.top.v==="D"?"+2":"+4")+" або візьміть "+v.pend:v.drawn?"Зіграйте цю карту або пропустіть":"Ваш хід"):"Ходить "+esc(v.pl[v.turn].n))+" "+(v.dir>0?"↻":"↺")+`<small>${esc(v.log||"")}</small>`;
+  $("#pass").style.display=mine&&v.drawn?"block":"none";
+  const u=$("#uno");
+  if(v.vuln!=null&&v.vuln!==v.you){u.textContent="Спіймати: "+v.pl[v.vuln].n+"!";u.className="c";u.style.display="block";u.dataset.a="catch"}
+  else if(!v.said&&(v.vuln===v.you||(mine&&v.hand.length===2))){u.textContent="УНО!";u.className="";u.style.display="block";u.dataset.a="uno"}
+  else u.style.display="none";
+  const last=v.hand.length-1;
+  $("#hand").innerHTML=v.hand.map((c,i)=>{
+    const ok=mine&&(v.pend>0?c.v===v.top.v:(c.c==="W"||c.c===v.color||c.v===v.top.v))&&(!v.drawn||i===last);
+    return cardEl(c,ok?"ok":"no").replace('<div class="card','<div data-i="'+i+'" class="card')}).join("");
+  if(v.win!==null){$("#wt").textContent=v.win===v.you?"Ви перемогли! 🎉":"Переміг(ла) "+v.pl[v.win].n;$("#win").style.display="flex";$("#again").style.display=isHost?"block":"none"}
+  else $("#win").style.display="none";
+}
+$("#hand").onclick=e=>{
+  const el=e.target.closest(".card.ok");if(!el||!V)return;
+  const i=+el.dataset.i,c=V.hand[i];
+  if(c.c==="W"){pending=i;$("#pick").style.display="flex"}else send({t:"play",i});
+};
+$("#cols").innerHTML=Object.keys(COL).slice(0,4).map(k=>`<i data-k="${k}" style="background:${COL[k]}"></i>`).join("");
+$("#cols").onclick=e=>{const k=e.target.dataset.k;if(!k)return;$("#pick").style.display="none";send({t:"play",i:pending,col:k})};
+$("#dk").onclick=()=>{if(V&&V.turn===V.you&&!V.drawn)send({t:"draw"})};
+$("#pass").onclick=()=>send({t:"pass"});
+$("#uno").onclick=()=>send({t:$("#uno").dataset.a});
+$("#mk").onclick=startHost;$("#jn").onclick=join;
+$("#go").onclick=()=>{if(H.players.length>=2)newGame()};
+$("#again").onclick=()=>newGame();
+</script>
+</body>
+</html>
